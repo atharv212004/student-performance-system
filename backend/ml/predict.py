@@ -33,6 +33,8 @@ class StudentPerformancePredictor:
             metadata_path = os.path.join(model_dir, 'model_metadata.json')
             with open(metadata_path, 'r') as f:
                 self.model_metadata = json.load(f)
+
+            self._patch_sklearn_compatibility()
             
             self.is_loaded = True
             print(f"✅ Model loaded successfully: {self.model_metadata['best_model_name']}")
@@ -42,6 +44,20 @@ class StudentPerformancePredictor:
             print(f"❌ Error loading model: {e}")
             self.is_loaded = False
             return False
+
+    def _patch_sklearn_compatibility(self):
+        """Patch older pickled estimators for newer scikit-learn versions."""
+        if self.model is None:
+            return
+
+        if not hasattr(self.model, 'monotonic_cst'):
+            self.model.monotonic_cst = None
+
+        estimators = getattr(self.model, 'estimators_', None)
+        if estimators:
+            for estimator in estimators:
+                if not hasattr(estimator, 'monotonic_cst'):
+                    estimator.monotonic_cst = None
     
     def predict_single_student(self, student_data):
         """
@@ -63,7 +79,14 @@ class StudentPerformancePredictor:
             
             # Make prediction
             prediction = self.model.predict([X])[0]
-            prediction_proba = self.model.predict_proba([X])[0]
+            prediction_proba = np.asarray(self.model.predict_proba([X])[0], dtype=float)
+
+            # Some older pickled sklearn models can emit count-like values after
+            # unpickling under a newer runtime. Normalize when that happens so the
+            # API returns usable confidence scores.
+            probability_sum = prediction_proba.sum()
+            if probability_sum > 0 and (prediction_proba.max() > 1.0 or not np.isclose(probability_sum, 1.0)):
+                prediction_proba = prediction_proba / probability_sum
             
             # Get class labels
             target_encoder = self.preprocessor.label_encoders['target_encoder']

@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 
 // Create axios instance with base configuration
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: 'http://localhost:5000/api',
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
@@ -168,6 +168,18 @@ export const studentAPI = {
   downloadReport: async () => {
     const response = await api.get('/student/report/download');
     return response.data.data;
+  },
+
+  downloadReportFile: async (downloadUrl) => {
+    const normalizedUrl = downloadUrl.startsWith('/api/')
+      ? downloadUrl.replace(/^\/api/, '')
+      : downloadUrl;
+
+    const response = await api.get(normalizedUrl, {
+      responseType: 'blob',
+    });
+
+    return response.data;
   },
 
   trackProgress: async () => {

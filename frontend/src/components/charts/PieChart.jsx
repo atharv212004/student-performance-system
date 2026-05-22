@@ -16,6 +16,11 @@ const PieChart = ({
   showLegend = true,
   colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4']
 }) => {
+  const labels = Array.isArray(data?.labels) ? data.labels : [];
+  const values = Array.isArray(data?.values) ? data.values.map((value) => Number(value) || 0) : [];
+  const displayValues = labels.length === values.length ? values : values.slice(0, labels.length);
+  const backgroundColors = colors.slice(0, labels.length || values.length || 0);
+
   const options = {
     responsive: true,
     maintainAspectRatio: false,
@@ -47,9 +52,9 @@ const PieChart = ({
         callbacks: {
           label: function(context) {
             const label = context.label || '';
-            const value = context.parsed;
-            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-            const percentage = ((value / total) * 100).toFixed(1);
+            const value = Number(context.parsed) || 0;
+            const total = context.dataset.data.reduce((a, b) => Number(a) + Number(b), 0);
+            const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
             return `${label}: ${value} (${percentage}%)`;
           }
         }
@@ -64,15 +69,15 @@ const PieChart = ({
   };
 
   const chartData = {
-    labels: data.labels || [],
+    labels,
     datasets: [
       {
-        label: data.label || 'Data',
-        data: data.values || [],
-        backgroundColor: colors.slice(0, data.labels?.length || data.values?.length || 0),
+        label: data?.label || 'Data',
+        data: displayValues,
+        backgroundColor: backgroundColors,
         borderColor: '#fff',
         borderWidth: 2,
-        ...data.options
+        ...data?.options
       },
     ],
   };

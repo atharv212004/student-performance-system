@@ -47,11 +47,24 @@ const FacultyStudents = () => {
 
     try {
       const result = await facultyAPI.uploadDataset(file);
-      toast.success(`Dataset uploaded successfully! Added: ${result.added_count}, Updated: ${result.updated_count}`);
+      toast.success(
+        `Dataset uploaded successfully! Added: ${result.added_count}, Updated: ${result.updated_count}`
+      );
+      if (result.error_count > 0) {
+        toast.error(`Some rows were skipped. Row errors: ${result.error_count}`);
+      }
       loadStudents(); // Refresh the list
     } catch (error) {
-      toast.error('Failed to upload dataset');
+      const apiMessage = error?.response?.data?.message;
+      const apiErrors = error?.response?.data?.data?.errors;
+      toast.error(apiMessage || 'Failed to upload dataset');
+      if (Array.isArray(apiErrors) && apiErrors.length > 0) {
+        toast.error(`Example issue: ${apiErrors[0]}`);
+      }
       console.error('Upload error:', error);
+    } finally {
+      // Allow selecting the same file again after an attempt.
+      event.target.value = '';
     }
   };
 

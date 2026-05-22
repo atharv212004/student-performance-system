@@ -45,6 +45,19 @@ const FacultyAnalytics = () => {
 
   const { overview, averages, distributions } = analyticsData;
 
+  const formatDistribution = (distribution = {}, excludedLabels = []) =>
+    Object.entries(distribution)
+      .filter(([key]) => !excludedLabels.includes(String(key).toLowerCase()))
+      .map(([key, value]) => ({
+        label: key,
+        value: Number(value) || 0,
+      }));
+
+  const genderData = formatDistribution(distributions.gender);
+  const participationData = formatDistribution(distributions.participation, ['yes', 'no']);
+  const activityData = formatDistribution(distributions.activities);
+  const marksRangeData = formatDistribution(distributions.marks_ranges);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -128,8 +141,8 @@ const FacultyAnalytics = () => {
           <Card.Content>
             <BarChart
               data={{
-                labels: Object.keys(distributions.marks_ranges || {}),
-                values: Object.values(distributions.marks_ranges || {}),
+                labels: marksRangeData.map((item) => item.label),
+                values: marksRangeData.map((item) => item.value),
                 label: 'Students'
               }}
               title=""
@@ -152,8 +165,8 @@ const FacultyAnalytics = () => {
           <Card.Content>
             <PieChartComponent
               data={{
-                labels: Object.keys(distributions.gender || {}),
-                values: Object.values(distributions.gender || {}),
+                labels: genderData.map((item) => item.label),
+                values: genderData.map((item) => item.value),
                 label: 'Students'
               }}
               title=""
@@ -172,13 +185,13 @@ const FacultyAnalytics = () => {
           <Card.Content>
             <PieChartComponent
               data={{
-                labels: Object.keys(distributions.participation || {}),
-                values: Object.values(distributions.participation || {}),
+                labels: participationData.map((item) => item.label),
+                values: participationData.map((item) => item.value),
                 label: 'Students'
               }}
               title=""
               height={250}
-              colors={['#10B981', '#F59E0B']}
+              colors={['#10B981', '#F59E0B', '#EF4444']}
             />
           </Card.Content>
         </Card>
@@ -192,8 +205,8 @@ const FacultyAnalytics = () => {
           <Card.Content>
             <BarChart
               data={{
-                labels: Object.keys(distributions.activities || {}),
-                values: Object.values(distributions.activities || {}),
+                labels: activityData.map((item) => item.label),
+                values: activityData.map((item) => item.value),
                 label: 'Students'
               }}
               title=""

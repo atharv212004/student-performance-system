@@ -53,12 +53,13 @@ def register():
                 'message': message
             }), 400
         
-        # Validate role
-        valid_roles = ['student', 'faculty', 'admin']
+        # Public registration does not allow student accounts.
+        # Students are provisioned through faculty/admin workflows.
+        valid_roles = ['faculty', 'admin']
         if role not in valid_roles:
             return jsonify({
                 'success': False,
-                'message': f'Role must be one of: {", ".join(valid_roles)}'
+                'message': 'Student self-registration is disabled. Use sign in for existing student accounts.'
             }), 400
         
         # Check if user already exists
@@ -118,11 +119,11 @@ def login():
         username = data['username'].lower().strip()
         password = data['password']
         
-        # Try to find user by email, username, or student_id
+        # Try to find user by email, username, or student_id (case-insensitive)
         user = User.query.filter(
-            (User.email == username) |
-            (User.username == username) |
-            (User.student_id == username)
+            (User.email.ilike(username)) |
+            (User.username.ilike(username)) |
+            (User.student_id.ilike(username))
         ).first()
         
         if not user or not user.check_password(password):

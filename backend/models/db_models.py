@@ -252,7 +252,21 @@ def create_default_users():
             'password': 'john@student.io',
             'role': 'student',
             'full_name': 'John',
-            'student_id': 'STU001'
+            'student_id': 'STU001',
+            'student_record': {
+                'student_name': 'John',
+                'gender': 'Male',
+                'age': 20,
+                'study_hours': 25,
+                'attendance_percentage': 85,
+                'internal_marks': 75,
+                'assignment_score': 80,
+                'previous_sem_marks': 72,
+                'class_participation': 'Yes',
+                'extracurricular_activity': 'Yes',
+                'final_exam_marks': 78,
+                'result': 'Pass'
+            }
         },
         {
             'email': 'sarah@student.io',
@@ -260,7 +274,21 @@ def create_default_users():
             'password': 'sarah@student.io',
             'role': 'student',
             'full_name': 'Sarah',
-            'student_id': 'STU002'
+            'student_id': 'STU002',
+            'student_record': {
+                'student_name': 'Sarah',
+                'gender': 'Female',
+                'age': 19,
+                'study_hours': 30,
+                'attendance_percentage': 92,
+                'internal_marks': 88,
+                'assignment_score': 90,
+                'previous_sem_marks': 85,
+                'class_participation': 'Yes',
+                'extracurricular_activity': 'No',
+                'final_exam_marks': 87,
+                'result': 'Pass'
+            }
         }
     ]
     
@@ -277,6 +305,28 @@ def create_default_users():
             )
             user.set_password(user_data['password'])
             db.session.add(user)
+            db.session.flush()  # Flush to get the user ID
+            
+            # Create StudentRecord if user is a student
+            if user_data['role'] == 'student' and 'student_record' in user_data:
+                student_record_data = user_data['student_record']
+                student_record = StudentRecord(
+                    user_id=user.id,
+                    student_id=user_data.get('student_id'),
+                    student_name=student_record_data['student_name'],
+                    gender=student_record_data['gender'],
+                    age=student_record_data['age'],
+                    study_hours=student_record_data['study_hours'],
+                    attendance_percentage=student_record_data['attendance_percentage'],
+                    internal_marks=student_record_data['internal_marks'],
+                    assignment_score=student_record_data['assignment_score'],
+                    previous_sem_marks=student_record_data['previous_sem_marks'],
+                    class_participation=student_record_data['class_participation'],
+                    extracurricular_activity=student_record_data['extracurricular_activity'],
+                    final_exam_marks=student_record_data['final_exam_marks'],
+                    result=student_record_data['result']
+                )
+                db.session.add(student_record)
     
     try:
         db.session.commit()

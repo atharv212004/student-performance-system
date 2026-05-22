@@ -12,7 +12,7 @@ const RegisterPage = () => {
     password: '',
     confirmPassword: '',
     full_name: '',
-    role: 'student'
+    role: 'faculty'
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -186,10 +186,12 @@ const RegisterPage = () => {
                 onChange={handleInputChange}
                 className="input mt-1"
               >
-                <option value="student">Student</option>
                 <option value="faculty">Faculty</option>
                 <option value="admin">Admin</option>
               </select>
+              <p className="mt-1 text-xs text-gray-500">
+                Student registration is disabled. Students can only sign in using existing credentials.
+              </p>
             </div>
 
             {/* Password field */}

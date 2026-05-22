@@ -32,9 +32,17 @@ const StudentPerformance = () => {
       const result = await studentAPI.downloadReport();
       toast.success('Report generated successfully!');
       
-      // Open download URL in new tab
+      // Download through the authenticated API client so the JWT is preserved
       if (result.download_url) {
-        window.open(result.download_url, '_blank');
+        const fileBlob = await studentAPI.downloadReportFile(result.download_url);
+        const objectUrl = window.URL.createObjectURL(fileBlob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = result.filename || 'student_report.pdf';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(objectUrl);
       }
     } catch (error) {
       toast.error('Failed to generate report');

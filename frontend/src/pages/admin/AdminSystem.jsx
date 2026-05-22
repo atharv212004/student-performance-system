@@ -3,9 +3,7 @@ import {
   Database, 
   Brain, 
   Activity, 
-  Settings, 
   Download,
-  Upload,
   RefreshCw,
   AlertTriangle,
   CheckCircle,
@@ -95,16 +93,31 @@ const AdminSystem = () => {
     return prediction === 'Pass' ? 'badge-success' : 'badge-danger';
   };
 
+  const formatConfidence = (value) => {
+    const numericValue = Number(value ?? 0);
+
+    if (!Number.isFinite(numericValue)) {
+      return '0.0%';
+    }
+
+    const normalizedValue = numericValue > 1 ? Math.min(numericValue / 100, 1) : numericValue;
+    return `${(normalizedValue * 100).toFixed(1)}%`;
+  };
+
   if (loading) {
     return <LoadingSpinner fullScreen text="Loading system information..." />;
   }
 
   const { 
-    user_stats, 
-    student_performance, 
-    prediction_stats, 
-    ml_model_status 
+    users: userStats = {}, 
+    students: studentStats = {}, 
+    predictions: predictionStats = {}, 
+    performance: performanceStats = {},
+    system: systemStats = {}
   } = systemData || {};
+
+  const mlModelStatus = systemStats.ml_status || {};
+  const averages = performanceStats.averages || {};
 
   return (
     <div className="space-y-6">
@@ -155,7 +168,9 @@ const AdminSystem = () => {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-600">ML Model</p>
                 <p className="text-lg font-semibold text-warning-700">
-                  {ml_model_status?.accuracy || '95.2'}%
+                  {mlModelStatus?.performance_metrics?.test_accuracy
+                    ? `${(mlModelStatus.performance_metrics.test_accuracy * 100).toFixed(1)}%`
+                    : '95.2%'}
                 </p>
               </div>
             </div>
@@ -171,7 +186,7 @@ const AdminSystem = () => {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-600">Predictions</p>
                 <p className="text-lg font-semibold text-info-700">
-                  {prediction_stats?.total_predictions || 0}
+                  {predictionStats?.total || 0}
                 </p>
               </div>
             </div>
@@ -198,29 +213,31 @@ const AdminSystem = () => {
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Model Type</span>
                     <span className="text-sm font-medium text-gray-900">
-                      {ml_model_status?.current_model || 'Random Forest'}
+                      {mlModelStatus?.model_info?.best_model || 'Random Forest'}
                     </span>
                   </div>
                   
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Accuracy</span>
                     <span className="text-sm font-medium text-success-600">
-                      {ml_model_status?.accuracy || '95.2'}%
+                      {mlModelStatus?.performance_metrics?.test_accuracy
+                        ? `${(mlModelStatus.performance_metrics.test_accuracy * 100).toFixed(1)}%`
+                        : '95.2%'}
                     </span>
                   </div>
                   
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Training Samples</span>
                     <span className="text-sm font-medium text-gray-900">
-                      {ml_model_status?.training_samples || student_performance?.total_students || 0}
+                      {mlModelStatus?.performance_metrics?.training_samples || studentStats?.total || 0}
                     </span>
                   </div>
                   
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Last Trained</span>
                     <span className="text-sm font-medium text-gray-900">
-                      {ml_model_status?.last_trained 
-                        ? new Date(ml_model_status.last_trained).toLocaleDateString()
+                      {mlModelStatus?.last_training 
+                        ? new Date(mlModelStatus.last_training).toLocaleDateString()
                         : 'Recently'
                       }
                     </span>
@@ -273,25 +290,25 @@ const AdminSystem = () => {
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Total Users</span>
                     <span className="text-sm font-medium text-gray-900">
-                      {user_stats?.total_users || 0}
+                      {userStats?.total || 0}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Students</span>
                     <span className="text-sm font-medium text-gray-900">
-                      {user_stats?.students || 0}
+                      {userStats?.role_distribution?.student || 0}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Faculty</span>
                     <span className="text-sm font-medium text-gray-900">
-                      {user_stats?.faculty || 0}
+                      {userStats?.role_distribution?.faculty || 0}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Admins</span>
                     <span className="text-sm font-medium text-gray-900">
-                      {user_stats?.admins || 0}
+                      {userStats?.role_distribution?.admin || 0}
                     </span>
                   </div>
                 </div>
@@ -303,19 +320,19 @@ const AdminSystem = () => {
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Pass Rate</span>
                     <span className="text-sm font-medium text-success-600">
-                      {student_performance?.pass_rate || 0}%
+                      {studentStats?.pass_rate || 0}%
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Average Score</span>
                     <span className="text-sm font-medium text-gray-900">
-                      {student_performance?.average_score || 0}
+                      {averages?.final_exam_marks || 0}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Total Predictions</span>
                     <span className="text-sm font-medium text-gray-900">
-                      {prediction_stats?.total_predictions || 0}
+                      {predictionStats?.total || 0}
                     </span>
                   </div>
                 </div>
@@ -324,38 +341,6 @@ const AdminSystem = () => {
           </Card.Content>
         </Card>
       </div>
-
-      {/* System Actions */}
-      <Card>
-        <Card.Header>
-          <Card.Title className="flex items-center">
-            <Settings className="w-5 h-5 mr-2 text-primary-600" />
-            System Actions
-          </Card.Title>
-        </Card.Header>
-        
-        <Card.Content>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <button className="p-4 text-left border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
-              <Upload className="w-8 h-8 text-primary-600 mb-2" />
-              <h3 className="font-medium text-gray-900">Backup Database</h3>
-              <p className="text-sm text-gray-600">Create system backup</p>
-            </button>
-            
-            <button className="p-4 text-left border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
-              <Download className="w-8 h-8 text-primary-600 mb-2" />
-              <h3 className="font-medium text-gray-900">Export Data</h3>
-              <p className="text-sm text-gray-600">Download system data</p>
-            </button>
-            
-            <button className="p-4 text-left border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
-              <RefreshCw className="w-8 h-8 text-primary-600 mb-2" />
-              <h3 className="font-medium text-gray-900">System Refresh</h3>
-              <p className="text-sm text-gray-600">Refresh all caches</p>
-            </button>
-          </div>
-        </Card.Content>
-      </Card>
 
       {/* Prediction Logs */}
       <Card>
@@ -409,10 +394,10 @@ const AdminSystem = () => {
                     <tr key={log.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900">
-                          {log.student_name || `Student ${log.student_id}`}
+                          {log.student_name || `Student ${log.student_record_id || log.user_id || 'unknown'}`}
                         </div>
                         <div className="text-sm text-gray-500">
-                          ID: {log.student_id}
+                          ID: {log.student_id || log.student_record_id || log.user_id}
                         </div>
                       </td>
                       
@@ -429,7 +414,7 @@ const AdminSystem = () => {
                       </td>
                       
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {(log.probability * 100).toFixed(1)}%
+                        {formatConfidence(log.prediction_probability ?? log.probability)}
                       </td>
                       
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

@@ -226,6 +226,31 @@ def upload_dataset():
                 df = pd.read_csv(filepath)
             else:
                 df = pd.read_excel(filepath)
+
+            # Normalize incoming column names to be resilient to common Excel header styles.
+            # Example: "Student ID" -> "student_id", "Final Exam Marks" -> "final_exam_marks"
+            normalized_columns = {}
+            for col in df.columns:
+                normalized = str(col).strip().lower().replace(' ', '_').replace('-', '_')
+                normalized_columns[col] = normalized
+            df = df.rename(columns=normalized_columns)
+
+            # Support common alternate header names from manual or exported sheets
+            alias_map = {
+                'name': 'student_name',
+                'student_name_': 'student_name',
+                'class_participation_yn': 'class_participation',
+                'class_participation_yes_no': 'class_participation',
+                'extra_curricular_activity': 'extracurricular_activity',
+                'attendance': 'attendance_percentage',
+                'internal': 'internal_marks',
+                'assignment': 'assignment_score',
+                'previous_semester_marks': 'previous_sem_marks',
+                'previous_sem_marks_%': 'previous_sem_marks',
+                'final_marks': 'final_exam_marks',
+                'final_exam': 'final_exam_marks'
+            }
+            df = df.rename(columns={k: v for k, v in alias_map.items() if k in df.columns})
             
             # Validate required columns
             required_columns = [
@@ -246,51 +271,118 @@ def upload_dataset():
             added_count = 0
             updated_count = 0
             errors = []
+
+            def to_int(value, field_name, row_num):
+                if pd.isna(value):
+                    raise ValueError(f"{field_name} is required")
+                try:
+                    return int(float(value))
+                except Exception:
+                    raise ValueError(f"{field_name} must be numeric")
+
+            def to_text(value, field_name):
+                if pd.isna(value):
+                    return ''
+                return str(value).strip()
             
             for index, row in df.iterrows():
                 try:
+                    row_num = index + 2  # +2 for 1-based indexing including header row
+
+                    # Skip completely empty rows
+                    if row.isna().all():
+                        continue
+
+                    student_id = to_text(row['student_id'], 'student_id')
+                    student_name = to_text(row['student_name'], 'student_name')
+                    gender = to_text(row['gender'], 'gender')
+                    class_participation = to_text(row['class_participation'], 'class_participation')
+                    extracurricular_activity = to_text(row['extracurricular_activity'], 'extracurricular_activity')
+
+                    if not student_id or not student_name:
+                        raise ValueError('student_id and student_name are required')
+
+                    age = to_int(row['age'], 'age', row_num)
+                    study_hours = to_int(row['study_hours'], 'study_hours', row_num)
+                    attendance_percentage = to_int(row['attendance_percentage'], 'attendance_percentage', row_num)
+                    internal_marks = to_int(row['internal_marks'], 'internal_marks', row_num)
+                    assignment_score = to_int(row['assignment_score'], 'assignment_score', row_num)
+                    previous_sem_marks = to_int(row['previous_sem_marks'], 'previous_sem_marks', row_num)
+                    final_exam_marks = to_int(row['final_exam_marks'], 'final_exam_marks', row_num)
+
+                    # Optional result field normalization
+                    result = None
+                    if 'result' in df.columns and pd.notna(row['result']):
+                        candidate_result = to_text(row['result'], 'result').title()
+                        if candidate_result in ['Pass', 'Fail']:
+                            result = candidate_result
+
                     # Check if student already exists
                     existing_student = StudentRecord.query.filter_by(
-                        student_id=row['student_id']
+                        student_id=student_id
                     ).first()
                     
                     if existing_student:
                         # Update existing record
-                        for col in required_columns:
-                            if col in df.columns and pd.notna(row[col]):
-                                setattr(existing_student, col, row[col])
+                        existing_student.student_name = student_name
+                        existing_student.gender = gender
+                        existing_student.age = age
+                        existing_student.study_hours = study_hours
+                        existing_student.attendance_percentage = attendance_percentage
+                        existing_student.internal_marks = internal_marks
+                        existing_student.assignment_score = assignment_score
+                        existing_student.previous_sem_marks = previous_sem_marks
+                        existing_student.class_participation = class_participation
+                        existing_student.extracurricular_activity = extracurricular_activity
+                        existing_student.final_exam_marks = final_exam_marks
                         
                         # Set result if available
-                        if 'result' in df.columns and pd.notna(row['result']):
-                            existing_student.result = row['result']
+                        if result is not None:
+                            existing_student.result = result
                         
                         updated_count += 1
                     else:
                         # Create new record
-                        student_data = {col: row[col] for col in required_columns if pd.notna(row[col])}
-                        
-                        # Set result if available
-                        if 'result' in df.columns and pd.notna(row['result']):
-                            student_data['result'] = row['result']
-                        
                         # Create user account for student if not exists
-                        user_email = f"{row['student_id'].lower()}@student.edu"
+                        user_email = f"{student_id.lower()}@student.edu"
                         existing_user = User.query.filter_by(email=user_email).first()
                         
                         if not existing_user:
                             user = User(
                                 email=user_email,
-                                full_name=row['student_name'],
-                                role='student'
+                                full_name=student_name,
+                                role='student',
+                                student_id=student_id,
+                                username=student_id
                             )
                             user.set_password('student123')  # Default password
                             db.session.add(user)
                             db.session.flush()  # Get user ID
-                            student_data['user_id'] = user.id
+                            user_id = user.id
                         else:
-                            student_data['user_id'] = existing_user.id
+                            # Keep account details aligned if this user already exists
+                            if not existing_user.student_id:
+                                existing_user.student_id = student_id
+                            if not existing_user.username:
+                                existing_user.username = student_id
+                            user_id = existing_user.id
                         
-                        student = StudentRecord(**student_data)
+                        student = StudentRecord(
+                            user_id=user_id,
+                            student_id=student_id,
+                            student_name=student_name,
+                            gender=gender,
+                            age=age,
+                            study_hours=study_hours,
+                            attendance_percentage=attendance_percentage,
+                            internal_marks=internal_marks,
+                            assignment_score=assignment_score,
+                            previous_sem_marks=previous_sem_marks,
+                            class_participation=class_participation,
+                            extracurricular_activity=extracurricular_activity,
+                            final_exam_marks=final_exam_marks,
+                            result=result
+                        )
                         db.session.add(student)
                         added_count += 1
                         
@@ -298,6 +390,18 @@ def upload_dataset():
                     errors.append(f"Row {index + 1}: {str(row_error)}")
             
             db.session.commit()
+
+            if added_count == 0 and updated_count == 0:
+                return jsonify({
+                    'success': False,
+                    'message': 'No rows were imported. Please verify your Excel column names and row values.',
+                    'data': {
+                        'total_rows': len(df),
+                        'added_count': added_count,
+                        'updated_count': updated_count,
+                        'errors': errors[:20]
+                    }
+                }), 400
             
             # Clean up uploaded file
             os.remove(filepath)
@@ -309,6 +413,7 @@ def upload_dataset():
                     'total_rows': len(df),
                     'added_count': added_count,
                     'updated_count': updated_count,
+                    'error_count': len(errors),
                     'errors': errors[:10]  # Limit errors shown
                 }
             }), 200
@@ -439,5 +544,173 @@ def get_student_details(student_id):
         return jsonify({
             'success': False,
             'message': 'Failed to get student details',
+            'error': str(e)
+        }), 500
+
+@faculty_bp.route('/register-new-student', methods=['POST'])
+@faculty_required
+def register_new_student():
+    """
+    Register a new student (not in dataset) with all their information.
+    Faculty can manually enter all student fields here.
+    """
+    try:
+        data = request.get_json()
+        
+        # Validate required fields
+        required_fields = [
+            'student_id', 'student_name', 'gender', 'age', 
+            'study_hours', 'attendance_percentage', 'internal_marks',
+            'assignment_score', 'previous_sem_marks', 'class_participation',
+            'extracurricular_activity', 'final_exam_marks'
+        ]
+        
+        missing_fields = [field for field in required_fields if not data.get(field)]
+        if missing_fields:
+            return jsonify({
+                'success': False,
+                'message': 'Missing required fields',
+                'missing_fields': missing_fields
+            }), 400
+        
+        student_id = str(data['student_id']).strip()
+        student_name = str(data['student_name']).strip()
+        
+        # Check if student_id already exists
+        existing_student = StudentRecord.query.filter_by(student_id=student_id).first()
+        if existing_student:
+            return jsonify({
+                'success': False,
+                'message': 'Student with this ID already exists'
+            }), 409
+        
+        # Check if user account already exists
+        existing_user = User.query.filter_by(student_id=student_id).first()
+        if existing_user:
+            return jsonify({
+                'success': False,
+                'message': 'User account for this student ID already exists'
+            }), 409
+        
+        # Validate numeric fields
+        try:
+            age = int(data['age'])
+            study_hours = int(data['study_hours'])
+            attendance_percentage = int(data['attendance_percentage'])
+            internal_marks = int(data['internal_marks'])
+            assignment_score = int(data['assignment_score'])
+            previous_sem_marks = int(data['previous_sem_marks'])
+            final_exam_marks = int(data['final_exam_marks'])
+            
+            # Validate ranges
+            if not (1 <= age <= 100):
+                return jsonify({'success': False, 'message': 'Age must be between 1 and 100'}), 400
+            if study_hours < 0:
+                return jsonify({'success': False, 'message': 'Study hours cannot be negative'}), 400
+            if not (0 <= attendance_percentage <= 100):
+                return jsonify({'success': False, 'message': 'Attendance must be between 0 and 100'}), 400
+            if not (0 <= internal_marks <= 100):
+                return jsonify({'success': False, 'message': 'Internal marks must be between 0 and 100'}), 400
+            if not (0 <= assignment_score <= 100):
+                return jsonify({'success': False, 'message': 'Assignment score must be between 0 and 100'}), 400
+            if not (0 <= previous_sem_marks <= 100):
+                return jsonify({'success': False, 'message': 'Previous semester marks must be between 0 and 100'}), 400
+            if not (0 <= final_exam_marks <= 100):
+                return jsonify({'success': False, 'message': 'Final exam marks must be between 0 and 100'}), 400
+            
+        except (ValueError, TypeError):
+            return jsonify({
+                'success': False,
+                'message': 'Numeric fields must be valid numbers'
+            }), 400
+        
+        # Validate gender
+        gender = str(data['gender']).strip()
+        if gender not in ['Male', 'Female', 'Other']:
+            return jsonify({
+                'success': False,
+                'message': 'Gender must be Male, Female, or Other'
+            }), 400
+        
+        # Validate Yes/No fields
+        class_participation = str(data['class_participation']).strip()
+        extracurricular_activity = str(data['extracurricular_activity']).strip()
+        
+        if class_participation not in ['Yes', 'No']:
+            return jsonify({
+                'success': False,
+                'message': 'Class participation must be Yes or No'
+            }), 400
+        
+        if extracurricular_activity not in ['Yes', 'No']:
+            return jsonify({
+                'success': False,
+                'message': 'Extracurricular activity must be Yes or No'
+            }), 400
+        
+        # Optional result field
+        result = data.get('result', 'Pass')
+        if result not in ['Pass', 'Fail']:
+            return jsonify({
+                'success': False,
+                'message': 'Result must be Pass or Fail'
+            }), 400
+        
+        # Create user account (password = student_id)
+        email = f"{student_id.lower()}@student.local"
+        user = User(
+            email=email,
+            username=student_id,
+            full_name=student_name,
+            student_id=student_id,
+            role='student',
+            is_active=True,
+            is_verified=True
+        )
+        user.set_password(student_id)  # Password = student_id
+        
+        db.session.add(user)
+        db.session.flush()  # Get user ID
+        
+        # Create student record
+        student = StudentRecord(
+            user_id=user.id,
+            student_id=student_id,
+            student_name=student_name,
+            gender=gender,
+            age=age,
+            study_hours=study_hours,
+            attendance_percentage=attendance_percentage,
+            internal_marks=internal_marks,
+            assignment_score=assignment_score,
+            previous_sem_marks=previous_sem_marks,
+            class_participation=class_participation,
+            extracurricular_activity=extracurricular_activity,
+            final_exam_marks=final_exam_marks,
+            result=result
+        )
+        
+        db.session.add(student)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'New student registered successfully',
+            'data': {
+                'user': user.to_dict(),
+                'student': student.to_dict(),
+                'login_credentials': {
+                    'username': student_id,
+                    'password': student_id,
+                    'note': 'Student can login with their student_id as both username and password'
+                }
+            }
+        }), 201
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'message': 'Failed to register new student',
             'error': str(e)
         }), 500

@@ -305,6 +305,13 @@ def get_system_insights():
                 ml_status = ml_manager.get_model_status()
             except Exception as e:
                 print(f"Error getting ML status: {e}")
+
+        # Recent activity: latest prediction logs (limit 10)
+        try:
+            recent_activity_logs = PredictionLog.query.order_by(PredictionLog.created_at.desc()).limit(10).all()
+            recent_activity = [log.to_dict() for log in recent_activity_logs]
+        except Exception:
+            recent_activity = []
         
         return jsonify({
             'success': True,
@@ -332,6 +339,7 @@ def get_system_insights():
                 'performance': {
                     'averages': {k: round(v, 2) for k, v in avg_scores.items()}
                 },
+                'recent_activity': recent_activity,
                 'system': {
                     'model_available': model_available,
                     'ml_status': ml_status,

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useEffect } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useMemo, useCallback } from 'react';
 import { authAPI, tokenManager, apiUtils } from '../services/api';
 import toast from 'react-hot-toast';
 
@@ -82,7 +82,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   // Login function
-  const login = async (credentials) => {
+  const login = useCallback(async (credentials) => {
     dispatch({ type: 'SET_LOADING', payload: true });
     dispatch({ type: 'CLEAR_ERROR' });
     
@@ -99,10 +99,10 @@ export const AuthProvider = ({ children }) => {
       dispatch({ type: 'SET_ERROR', payload: errorMessage });
       return { success: false, error: errorMessage };
     }
-  };
+  }, []);
 
   // Register function
-  const register = async (userData) => {
+  const register = useCallback(async (userData) => {
     dispatch({ type: 'SET_LOADING', payload: true });
     dispatch({ type: 'CLEAR_ERROR' });
     
@@ -119,10 +119,10 @@ export const AuthProvider = ({ children }) => {
       dispatch({ type: 'SET_ERROR', payload: errorMessage });
       return { success: false, error: errorMessage };
     }
-  };
+  }, []);
 
   // Logout function
-  const logout = async () => {
+  const logout = useCallback(async () => {
     dispatch({ type: 'SET_LOADING', payload: true });
     
     try {
@@ -134,28 +134,28 @@ export const AuthProvider = ({ children }) => {
       dispatch({ type: 'CLEAR_USER' });
       console.error('Logout error:', error);
     }
-  };
+  }, []);
 
   // Clear error function
-  const clearError = () => {
+  const clearError = useCallback(() => {
     dispatch({ type: 'CLEAR_ERROR' });
-  };
+  }, []);
 
   // Check if user has required role
-  const hasRole = (requiredRole) => {
+  const hasRole = useCallback((requiredRole) => {
     if (!state.user) return false;
     return apiUtils.hasRole(requiredRole);
-  };
+  }, [state.user]);
 
-  // Context value
-  const value = {
+  // Memoize context value to prevent unnecessary re-renders
+  const value = useMemo(() => ({
     ...state,
     login,
     register,
     logout,
     clearError,
     hasRole,
-  };
+  }), [state, login, register, logout, clearError, hasRole]);
 
   return (
     <AuthContext.Provider value={value}>

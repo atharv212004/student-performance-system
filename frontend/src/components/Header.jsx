@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, Bell, User, LogOut, Settings } from 'lucide-react';
+import { Menu, User, LogOut } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 const Header = ({ onMenuClick }) => {
@@ -37,14 +37,7 @@ const Header = ({ onMenuClick }) => {
 
         {/* Right side */}
         <div className="flex items-center space-x-4">
-          {/* Notifications */}
-          <button className="p-2 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500 relative">
-            <Bell className="w-6 h-6" />
-            {/* Notification badge */}
-            <span className="absolute -top-1 -right-1 w-3 h-3 bg-danger-500 rounded-full"></span>
-          </button>
-
-          {/* User menu */}
+            {/* User menu */}
           <div className="relative">
             <button
               onClick={() => setDropdownOpen(!dropdownOpen)}
@@ -67,11 +60,6 @@ const Header = ({ onMenuClick }) => {
                     <p className="text-sm font-medium text-gray-900">{user?.full_name}</p>
                     <p className="text-xs text-gray-500">{user?.email}</p>
                   </div>
-                  
-                  <button className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
-                    <Settings className="w-4 h-4 mr-3" />
-                    Settings
-                  </button>
                   
                   <button 
                     onClick={handleLogout}

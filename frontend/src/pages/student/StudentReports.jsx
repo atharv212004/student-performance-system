@@ -19,7 +19,7 @@ import toast from 'react-hot-toast';
 const StudentReports = () => {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
+  const [generatingReportType, setGeneratingReportType] = useState(null);
   const [selectedReport, setSelectedReport] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
   const [reportTypes] = useState([
@@ -58,7 +58,8 @@ const StudentReports = () => {
           type: 'academic',
           generated_at: new Date(2024, 2, 15),
           size: '2.4 MB',
-          download_count: 3
+          download_count: 3,
+          download_url: null
         },
         {
           id: 2,
@@ -66,7 +67,8 @@ const StudentReports = () => {
           type: 'prediction',
           generated_at: new Date(2024, 2, 10),
           size: '1.8 MB',
-          download_count: 1
+          download_count: 1,
+          download_url: null
         }
       ]);
     } catch (error) {
@@ -79,7 +81,7 @@ const StudentReports = () => {
 
   const handleGenerateReport = async (reportType) => {
     try {
-      setGenerating(true);
+      setGeneratingReportType(reportType.id);
       
       // Call API to generate report based on type
       const response = await studentAPI.downloadReport();
@@ -92,31 +94,50 @@ const StudentReports = () => {
           type: reportType.id,
           generated_at: new Date(),
           size: '2.0 MB',
-          download_count: 0
+          download_count: 0,
+          download_url: response.download_url,
+          filename: response.filename
         };
         
         setReports([newReport, ...reports]);
         toast.success(`${reportType.name} generated successfully!`);
         
-        // Auto-download the report
-        downloadReport(newReport, response.download_url);
+        // Auto-download the report through the authenticated API client
+        await downloadReport(newReport, response.download_url);
       }
     } catch (error) {
       toast.error('Failed to generate report');
       console.error('Generation error:', error);
     } finally {
-      setGenerating(false);
+      setGeneratingReportType(null);
     }
   };
 
-  const downloadReport = (report, url) => {
+  const downloadReport = async (report, url) => {
     try {
+      const downloadUrl = url || report.download_url;
+
+      if (!downloadUrl) {
+        const reportType = reportTypes.find((type) => type.id === report.type);
+
+        if (!reportType) {
+          toast.error('This report is not available for download.');
+          return;
+        }
+
+        await handleGenerateReport(reportType);
+        return;
+      }
+
+      const fileBlob = await studentAPI.downloadReportFile(downloadUrl);
+      const objectUrl = window.URL.createObjectURL(fileBlob);
       const link = document.createElement('a');
-      link.href = url || `/api/student/report/file/${report.id}`;
-      link.download = `${report.name}.pdf`;
+      link.href = objectUrl;
+      link.download = report.filename || `${report.name}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      window.URL.revokeObjectURL(objectUrl);
       
       toast.success('Report downloaded successfully');
     } catch (error) {
@@ -152,12 +173,13 @@ const StudentReports = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {reportTypes.map((reportType) => {
           const IconComponent = reportType.icon;
+          const isGenerating = generatingReportType === reportType.id;
           return (
             <Card key={reportType.id} className="hover:shadow-lg transition-shadow">
               <div className="p-6">
                 <div className="flex items-start justify-between mb-4">
                   <IconComponent className="w-8 h-8 text-blue-600" />
-                  {generating && (
+                  {isGenerating && (
                     <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
                   )}
                 </div>
@@ -172,11 +194,11 @@ const StudentReports = () => {
                 
                 <button
                   onClick={() => handleGenerateReport(reportType)}
-                  disabled={generating}
+                  disabled={isGenerating}
                   className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors flex items-center justify-center gap-2 font-medium"
                 >
                   <Download className="w-4 h-4" />
-                  {generating ? 'Generating...' : 'Generate & Download'}
+                  {isGenerating ? 'Generating...' : 'Generate & Download'}
                 </button>
               </div>
             </Card>

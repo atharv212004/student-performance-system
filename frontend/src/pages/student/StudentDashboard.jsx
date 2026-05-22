@@ -202,7 +202,7 @@ const StudentDashboard = () => {
                       </span>
                       
                       <span className="text-sm text-gray-500">
-                        {(latest_prediction.probability * 100).toFixed(1)}% confidence
+                        {(((latest_prediction.prediction_probability ?? latest_prediction.probability) ?? 0) * 100).toFixed(1)}% confidence
                       </span>
                     </div>
                     

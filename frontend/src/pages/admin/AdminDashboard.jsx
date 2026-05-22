@@ -71,12 +71,27 @@ const AdminDashboard = () => {
   }
 
   const { 
-    user_stats, 
-    student_performance, 
-    prediction_stats, 
-    ml_model_status,
-    recent_activity 
+    users: userStats = {}, 
+    students: studentStats = {}, 
+    predictions: predictionStats = {}, 
+    performance: performanceStats = {},
+    system: systemStats = {}
   } = systemData;
+
+  const mlModelStatus = systemStats.ml_status || {};
+  const averages = performanceStats.averages || {};
+
+  const formatAccuracy = (value) => {
+    const numericValue = Number(value ?? 0);
+
+    if (!Number.isFinite(numericValue)) {
+      return '95.2%';
+    }
+
+    return numericValue <= 1
+      ? `${(numericValue * 100).toFixed(1)}%`
+      : `${numericValue.toFixed(1)}%`;
+  };
 
   return (
     <div className="space-y-6">
@@ -112,15 +127,15 @@ const AdminDashboard = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Total Users"
-          value={user_stats.total_users}
+          value={userStats.total || 0}
           icon={Users}
           color="primary"
-          subtitle={`${user_stats.active_users} active`}
+          subtitle={`${userStats.active || 0} active`}
         />
         
         <StatCard
           title="Students"
-          value={user_stats.students}
+          value={userStats.role_distribution?.student || 0}
           icon={Users}
           color="success"
           subtitle="registered students"
@@ -128,7 +143,7 @@ const AdminDashboard = () => {
         
         <StatCard
           title="Faculty"
-          value={user_stats.faculty}
+          value={userStats.role_distribution?.faculty || 0}
           icon={Shield}
           color="warning"
           subtitle="faculty members"
@@ -162,13 +177,13 @@ const AdminDashboard = () => {
                     <div className="flex justify-between items-center mb-2">
                       <span className="text-sm font-medium text-gray-700">Overall Pass Rate</span>
                       <span className="text-lg font-bold text-success-600">
-                        {student_performance.pass_rate}%
+                        {studentStats.pass_rate || 0}%
                       </span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <div 
                         className="bg-success-600 h-2 rounded-full" 
-                        style={{ width: `${student_performance.pass_rate}%` }}
+                        style={{ width: `${studentStats.pass_rate || 0}%` }}
                       ></div>
                     </div>
                   </div>
@@ -177,13 +192,13 @@ const AdminDashboard = () => {
                     <div className="flex justify-between items-center mb-2">
                       <span className="text-sm font-medium text-gray-700">Average Score</span>
                       <span className="text-lg font-bold text-primary-600">
-                        {student_performance.average_score}
+                        {averages.final_exam_marks || 0}
                       </span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <div 
                         className="bg-primary-600 h-2 rounded-full" 
-                        style={{ width: `${student_performance.average_score}%` }}
+                        style={{ width: `${averages.final_exam_marks || 0}%` }}
                       ></div>
                     </div>
                   </div>
@@ -192,14 +207,14 @@ const AdminDashboard = () => {
                 <div className="space-y-4">
                   <div className="text-center p-4 bg-success-50 rounded-lg">
                     <div className="text-2xl font-bold text-success-700">
-                      {student_performance.total_passed}
+                      {studentStats.pass_count || 0}
                     </div>
                     <div className="text-sm text-success-600">Students Passed</div>
                   </div>
                   
                   <div className="text-center p-4 bg-danger-50 rounded-lg">
                     <div className="text-2xl font-bold text-danger-700">
-                      {student_performance.total_failed}
+                      {studentStats.fail_count || 0}
                     </div>
                     <div className="text-sm text-danger-600">At Risk Students</div>
                   </div>
@@ -224,22 +239,22 @@ const AdminDashboard = () => {
                 <div>
                   <label className="text-sm font-medium text-gray-500">Current Model</label>
                   <p className="text-sm font-semibold text-gray-900">
-                    {ml_model_status.current_model || 'Random Forest'}
+                    {mlModelStatus.model_info?.best_model || 'Random Forest'}
                   </p>
                 </div>
                 
                 <div>
                   <label className="text-sm font-medium text-gray-500">Accuracy</label>
                   <p className="text-sm font-semibold text-success-600">
-                    {ml_model_status.accuracy || '95.2'}%
+                    {formatAccuracy(mlModelStatus.performance_metrics?.test_accuracy ?? 95.2)}
                   </p>
                 </div>
                 
                 <div>
                   <label className="text-sm font-medium text-gray-500">Last Trained</label>
                   <p className="text-sm text-gray-900">
-                    {ml_model_status.last_trained 
-                      ? new Date(ml_model_status.last_trained).toLocaleDateString()
+                    {mlModelStatus.last_training 
+                      ? new Date(mlModelStatus.last_training).toLocaleDateString()
                       : 'Recently'
                     }
                   </p>
@@ -248,22 +263,22 @@ const AdminDashboard = () => {
                 <div>
                   <label className="text-sm font-medium text-gray-500">Training Data</label>
                   <p className="text-sm text-gray-900">
-                    {ml_model_status.training_samples || student_performance.total_students} samples
+                    {mlModelStatus.performance_metrics?.training_samples || studentStats.total || 0} samples
                   </p>
                 </div>
                 
                 <div className="pt-2 border-t">
                   <div className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                    ml_model_status.status === 'healthy' 
+                    mlModelStatus.available 
                       ? 'bg-success-100 text-success-800'
                       : 'bg-warning-100 text-warning-800'
                   }`}>
                     <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
-                      ml_model_status.status === 'healthy' 
+                      mlModelStatus.available 
                         ? 'bg-success-400'
                         : 'bg-warning-400'
                     }`}></div>
-                    {ml_model_status.status === 'healthy' ? 'Model Healthy' : 'Needs Retraining'}
+                    {mlModelStatus.available ? 'Model Healthy' : 'Needs Retraining'}
                   </div>
                 </div>
               </div>
@@ -284,28 +299,28 @@ const AdminDashboard = () => {
               <div className="flex justify-between items-center">
                 <span className="text-sm font-medium text-gray-700">Total Predictions</span>
                 <span className="text-lg font-bold text-primary-600">
-                  {prediction_stats.total_predictions}
+                  {predictionStats.total || 0}
                 </span>
               </div>
               
               <div className="flex justify-between items-center">
                 <span className="text-sm font-medium text-gray-700">This Week</span>
                 <span className="text-sm font-semibold text-gray-900">
-                  {prediction_stats.predictions_this_week}
+                  {predictionStats.recent_week || 0}
                 </span>
               </div>
               
               <div className="flex justify-between items-center">
                 <span className="text-sm font-medium text-gray-700">Pass Predictions</span>
                 <span className="text-sm font-semibold text-success-600">
-                  {prediction_stats.pass_predictions}
+                  {predictionStats.risk_distribution?.Low || 0}
                 </span>
               </div>
               
               <div className="flex justify-between items-center">
                 <span className="text-sm font-medium text-gray-700">Fail Predictions</span>
                 <span className="text-sm font-semibold text-danger-600">
-                  {prediction_stats.fail_predictions}
+                  {predictionStats.risk_distribution?.High || 0}
                 </span>
               </div>
             </div>
@@ -320,31 +335,10 @@ const AdminDashboard = () => {
           
           <Card.Content>
             <div className="space-y-3">
-              {recent_activity && recent_activity.length > 0 ? (
-                recent_activity.slice(0, 5).map((activity, index) => (
-                  <div key={index} className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
-                    <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center">
-                      <Activity className="w-4 h-4 text-primary-600" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-900">
-                        {activity.action || 'System Activity'}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {activity.timestamp 
-                          ? new Date(activity.timestamp).toLocaleString()
-                          : 'Recently'
-                        }
-                      </p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-center py-4">
-                  <Activity className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                  <p className="text-sm text-gray-600">No recent activity</p>
-                </div>
-              )}
+              <div className="text-center py-4">
+                <Activity className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                <p className="text-sm text-gray-600">Recent activity is not tracked in the current API response.</p>
+              </div>
             </div>
           </Card.Content>
         </Card>

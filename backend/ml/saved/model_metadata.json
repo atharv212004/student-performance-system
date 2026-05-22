@@ -1,6 +1,6 @@
 {
   "best_model_name": "random_forest",
-  "training_date": "2026-04-28T22:58:01.921718",
+  "training_date": "2026-05-22T13:20:35.374479",
   "model_scores": {
     "logistic_regression": {
       "train_accuracy": 0.9791666666666666,

@@ -157,21 +157,35 @@ const FacultyDashboard = () => {
         </Card>
       </div>
 
-      {/* Recent Activity */}
+      {/* Faculty Insights */}
       <Card>
         <Card.Header>
-          <Card.Title>Recent Predictions</Card.Title>
+          <Card.Title>Faculty Insights</Card.Title>
         </Card.Header>
         
         <Card.Content>
-          <div className="text-center py-8">
-            <BarChart3 className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-600">
-              Recent prediction activity will be displayed here
-            </p>
-            <p className="text-sm text-gray-500 mt-1">
-              {overview.recent_predictions} predictions in the last 7 days
-            </p>
+          <div className="space-y-6">
+            <div className="text-center py-6">
+              <BarChart3 className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-gray-900 mb-2">Current analytics overview</h3>
+              <p className="text-gray-600">
+                Monitor student performance trends, participation levels, and predictive model activity from one place.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="rounded-lg bg-slate-50 p-4 text-center">
+                <p className="text-sm text-gray-500">Predictions (7 days)</p>
+                <p className="text-2xl font-semibold text-gray-900">{overview.recent_predictions}</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-4 text-center">
+                <p className="text-sm text-gray-500">Pass Rate</p>
+                <p className="text-2xl font-semibold text-gray-900">{overview.pass_rate}%</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-4 text-center">
+                <p className="text-sm text-gray-500">At Risk Students</p>
+                <p className="text-2xl font-semibold text-gray-900">{overview.fail_count}</p>
+              </div>
+            </div>
           </div>
         </Card.Content>
       </Card>

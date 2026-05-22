@@ -93,8 +93,8 @@ const BarChart = ({
       {
         label: data.label || 'Data',
         data: data.values || [],
-        backgroundColor: colors[0],
-        borderColor: colors[0],
+        backgroundColor: (data.values || []).map((_, idx) => colors[idx % colors.length]),
+        borderColor: (data.values || []).map((_, idx) => colors[idx % colors.length]),
         borderWidth: 1,
       },
     ],

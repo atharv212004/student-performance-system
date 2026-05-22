@@ -238,7 +238,15 @@ def download_report():
             
             prediction_data = None
             if latest_prediction:
-                prediction_data = latest_prediction.to_dict()
+                latest_prediction_data = latest_prediction.to_dict()
+                prediction_data = {
+                    'prediction': latest_prediction_data.get('prediction_result'),
+                    'probability': latest_prediction_data.get('prediction_probability', 0),
+                    'risk_level': latest_prediction_data.get('risk_level'),
+                    'model_used': latest_prediction_data.get('model_used'),
+                    'feedback': latest_prediction_data.get('feedback_message'),
+                    'prediction_date': latest_prediction_data.get('created_at')
+                }
             else:
                 # Generate a fresh prediction for the report
                 try:

@@ -144,11 +144,6 @@ const AdminUsers = () => {
             Manage system users and their permissions
           </p>
         </div>
-        
-        <button className="btn btn-primary">
-          <Plus className="w-4 h-4 mr-2" />
-          Add User
-        </button>
       </div>
 
       {/* Filters */}
@@ -292,13 +287,15 @@ const AdminUsers = () => {
                               <Edit className="w-4 h-4" />
                             </button>
                             
-                            <button
-                              onClick={() => handleDeleteUser(user.id, user.full_name)}
-                              className="text-danger-600 hover:text-danger-900"
-                              title="Deactivate user"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {user.role !== 'admin' && (
+                              <button
+                                onClick={() => handleDeleteUser(user.id, user.full_name)}
+                                className="text-danger-600 hover:text-danger-900"
+                                title="Deactivate user"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
